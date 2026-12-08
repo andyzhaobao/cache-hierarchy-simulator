@@ -1,0 +1,23 @@
+# ---- Build output ----
+sim
+*.o
+*.out
+*.exe
+
+# ---- Simulator runs and inputs not in this repo ----
+traces/
+validation/
+out*.txt
+
+# ---- Python ----
+__pycache__/
+*.pyc
+.venv/
+
+# ---- Editor / OS ----
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
