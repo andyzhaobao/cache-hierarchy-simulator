@@ -28,6 +28,38 @@ against:
 Only the printed trace path differed, because the runs were launched with a
 full path instead of a bare file name.
 
+Design-space sweeps on the gcc trace (miss rates from the simulator; average
+access time (AAT) combines those with CACTI hit times for 45 nm caches and a
+fixed memory miss penalty):
+
+| Question | Finding |
+|---|---|
+| How much do size and associativity matter? | At 1 KB, going from direct-mapped to 8-way cuts the L1 miss rate from 19.35 % to 13.63 %. By 256 KB every organization hits the same 2.58 % floor, which is compulsory misses. |
+| What L1 is fastest on its own? | 4-way at 16 to 32 KB, with an AAT of 0.80 ns. Bigger caches miss less, but their slower hit time makes AAT climb back to 1.22 ns at 1 MB. |
+| What changes with a 16 KB L2 behind it? | The best L1 becomes a small, direct-mapped 8 KB cache (0.715 ns). With L2 catching misses, a fast hit time matters more than a low miss rate. |
+| What block size is best? | It grows with cache size: 32 B for 1 to 4 KB caches, 64 B at 8 KB, and 128 B at 16 to 32 KB. In small caches, large blocks evict useful data. |
+| Does a bigger L2 help? | A 64 KB L2 with a 2 KB L1 gives the lowest AAT measured with an L2, 0.708 ns, but the gain over a 16 KB L2 is only about 0.03 ns. |
+
+Prefetching on a microbenchmark that interleaves three sequential streams
+(1 KB direct-mapped L1, 16 B blocks, stream buffers of 4 blocks):
+
+| Stream buffers | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| L1 miss rate | 25.00 % | 25.00 % | 25.00 % | 0.10 % | 0.10 % |
+
+With fewer buffers than streams, the streams keep replacing each other's
+buffers before any prefetched block is used (LRU thrashing). Once there is one
+buffer per stream, almost every miss is covered.
+
+| Miss rate vs. L1 size | AAT vs. L1 size | AAT with a 16 KB L2 |
+|---|---|---|
+| ![](experiments/graphs/graph1.png) | ![](experiments/graphs/graph2.png) | ![](experiments/graphs/graph3.png) |
+| **Miss rate vs. block size** | **AAT for three L2 sizes** | |
+| ![](experiments/graphs/graph4.png) | ![](experiments/graphs/graph5.png) | |
+
+Full data: `experiments/graphs/results.csv` (every measurement of every run),
+one CSV per graph, and `experiments/tables/table1.csv`.
+
 ---
 
 ## Usage
@@ -53,7 +85,19 @@ Example, a 32 B block, 1 KB 2-way L1, 12 KB 6-way L2, with 7 stream buffers of
 ./sim 32 1024 2 12288 6 7 6 gcc_trace.txt
 ```
 
-Benchmark traces are not included in this repository.
+Benchmark traces are not included in this repository. To reproduce the
+sweeps, put `gcc_trace.txt`, `streams_trace.txt` and the CACTI timing
+spreadsheet (`cacti-spreadsheet.xls`) in `traces/` and run:
+
+```bash
+python3 experiments/make_graphs.py --jobs 8   # writes experiments/graphs/*.png and *.csv
+python3 experiments/make_table.py             # writes experiments/tables/table1.csv
+```
+
+The graph script needs `matplotlib` and `xlrd`. Each configuration is simulated
+once, in parallel, and any point that cannot be computed (for example, a cache
+with no CACTI entry) is reported and left off the plot instead of failing
+silently.
 
 ---
 
@@ -106,12 +150,16 @@ its writebacks plus its prefetches.
 sim.cc                 Command-line parsing, trace loop, statistics output
 sim.h                  cache and prefetcher classes
 Makefile               Builds ./sim with g++ -O3
+experiments/make_graphs.py   Parallel design-space sweep, AAT model and plots
+experiments/make_table.py    Prefetching experiment
+experiments/graphs/          Plots (PNG) and the data behind them (CSV)
+experiments/tables/          Prefetching results (CSV)
 docs/design-notes.md   Planning notes written before implementation
 ```
 
 The `main()` scaffold (argument parsing and trace reading) came from the
-assignment starter code. The cache and prefetcher models and all statistics
-are my own.
+assignment starter code. The cache and prefetcher models, statistics, sweep
+scripts and analysis are my own.
 
 ---
 

@@ -8,6 +8,8 @@ sim
 traces/
 validation/
 out*.txt
+experiments/*/runs/
+*.xls
 
 # ---- Python ----
 __pycache__/
